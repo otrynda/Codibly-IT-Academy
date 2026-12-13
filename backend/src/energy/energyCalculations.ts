@@ -1,6 +1,7 @@
 import type { GenerationInterval } from "./types.js";
 
 const CLEAN_FUELS = ["biomass", "nuclear", "hydro", "wind", "solar"];
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function cleanShare(interval: GenerationInterval): number {
     let total = 0;
@@ -21,4 +22,14 @@ export function averageCleanShare(intervals: GenerationInterval[]): number {
         totalCleanShare += cleanShare(interval)
     }
     return totalCleanShare / intervals.length;
+}
+
+export function intervalsForDay(intervals: GenerationInterval[], dayStart: string): GenerationInterval[] {
+
+    const start = new Date(dayStart).getTime();
+    const end = start + DAY_MS;
+    return intervals.filter((interval) => {
+        const time = new Date(interval.from).getTime();
+        return time >= start && time < end;
+    });
 }
