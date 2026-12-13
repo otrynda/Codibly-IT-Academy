@@ -1,4 +1,4 @@
-import type { GenerationInterval } from "./types.js";
+import type { GenerationInterval, FuelShare } from "./types.js";
 
 const CLEAN_FUELS = ["biomass", "nuclear", "hydro", "wind", "solar"];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -32,4 +32,23 @@ export function intervalsForDay(intervals: GenerationInterval[], dayStart: strin
         const time = new Date(interval.from).getTime();
         return time >= start && time < end;
     });
+}
+
+export function averageMix(intervals: GenerationInterval[]): FuelShare[] {
+  if (intervals.length === 0) {
+    return [];                       
+  }
+
+  const totals: Record<string, number> = {};   
+
+  for (const interval of intervals) {           
+    for (const item of interval.generationmix) { 
+      totals[item.fuel] = (totals[item.fuel] ?? 0) + item.perc;
+    }
+  }
+
+  return Object.entries(totals).map(([fuel, total]) => ({
+    fuel,
+    perc: total / intervals.length,         
+  }));
 }
