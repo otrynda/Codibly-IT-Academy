@@ -62,7 +62,9 @@ function App() {
       <main>
         <Hero days={days} />
         <EnergyMix days={days} error={mixError} />
-        <BestWindow onPick={setPicked} />
+        <BestWindow onPick={(w) => setPicked({ ...w })} />
+        <Reservations prefill={picked} />
+        <ChargersMap />
         <ChargersMap />
         <Reservations prefill={picked} />
       </main>

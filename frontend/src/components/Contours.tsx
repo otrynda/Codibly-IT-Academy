@@ -54,9 +54,7 @@ export default function Contours({ days }: { days: DayMix[] | null }) {
       buildPaths(t, bias).forEach((d, i) => refs.current[i]?.setAttribute("d", d));
     };
     draw(0);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-
+  
     let timer = 0;
     let visible = true;
     const t0 = performance.now();
