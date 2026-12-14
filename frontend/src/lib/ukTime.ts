@@ -1,6 +1,6 @@
-export const UK_TZ = "Europe/London";
+import { HOUR_MS } from "./constants";
 
-const HOUR = 3_600_000;
+export const UK_TZ = "Europe/London";
 
 const partsFmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: UK_TZ,
@@ -44,12 +44,12 @@ export function fromUkInput(value: string): number {
   return ukToUtc(+m[1], +m[2], +m[3], +m[4], +m[5]);
 }
 
-export function ukDayStarts(count: number): number[] {
-  const today = ukParts(Date.now());
+export function ukDayStarts(count: number, nowMs: number = Date.now()): number[] {
+  const today = ukParts(nowMs);
   return Array.from({ length: count }, (_, i) => ukToUtc(today.y, today.m, today.d + i));
 }
 
 export function ukHourOfDay(dayStartMs: number, hour: number): number {
-  const p = ukParts(dayStartMs + 12 * HOUR);
+  const p = ukParts(dayStartMs + 12 * HOUR_MS);
   return ukToUtc(p.y, p.m, p.d, hour);
 }
