@@ -1,0 +1,6 @@
+dist
+coverage
+package-lock.json
+*.css
+test-results
+playwright-report
