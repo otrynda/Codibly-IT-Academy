@@ -5,15 +5,16 @@ import "leaflet.markercluster";
 
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
-import type { Charger } from "../api";
-import { chargerLabel, useLang } from "../i18n";
+import type { Charger } from "../../api";
+import { useLang } from "../../i18n";
+
+type LatLng = [number, number];
 
 type Props = {
-  chargers: Charger[];
-  coords: Record<number, [number, number]>;
+  chargers: (Charger & { position: LatLng })[];
   selected: number;
   onSelect: (id: number) => void;
-  from: [number, number] | null;
+  from: LatLng | null;
 };
 
 const ACCENT = "#FF4F1F";
@@ -45,9 +46,8 @@ function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
 
-function Clusters({ chargers, coords, selected, onSelect }: Omit<Props, "from">) {
+function Clusters({ chargers, selected, onSelect }: Omit<Props, "from">) {
   const map = useMap();
-  const { lang } = useLang();
   const groupRef = useRef<L.MarkerClusterGroup | null>(null);
   const markersRef = useRef(new Map<number, L.Marker>());
   const onSelectRef = useRef(onSelect);
@@ -68,12 +68,8 @@ function Clusters({ chargers, coords, selected, onSelect }: Omit<Props, "from">)
     });
     const markers = new Map<number, L.Marker>();
     for (const c of chargers) {
-      const pos = coords[c.id];
-      if (!pos) continue;
-      const marker = L.marker(pos, { icon: pinIcon("", false), title: c.name });
-      marker.bindPopup(
-        `<strong>${escapeHtml(chargerLabel(c.name, lang))}</strong><br />${escapeHtml(c.location)} · ${c.powerKw} kW`,
-      );
+      const marker = L.marker(c.position, { icon: pinIcon("", false), title: c.name });
+      marker.bindPopup(`<strong>${escapeHtml(c.name)}</strong><br />${escapeHtml(c.location)} · ${c.powerKw} kW`);
       marker.on("click", () => onSelectRef.current(c.id));
       markers.set(c.id, marker);
       group.addLayer(marker);
@@ -84,13 +80,13 @@ function Clusters({ chargers, coords, selected, onSelect }: Omit<Props, "from">)
     return () => {
       map.removeLayer(group);
     };
-  }, [chargers, coords, lang, map]);
+  }, [chargers, map]);
 
   useEffect(() => {
     markersRef.current.forEach((marker, id) => {
       const active = id === selected;
       const c = chargers.find((ch) => ch.id === id);
-      marker.setIcon(pinIcon(active && c ? c.name : "", active));
+      marker.setIcon(pinIcon(active && c ? escapeHtml(c.name) : "", active));
       marker.setZIndexOffset(active ? 1000 : 0);
     });
     groupRef.current?.refreshClusters();
@@ -137,7 +133,7 @@ function ClickToZoom({ onActiveChange }: { onActiveChange: (active: boolean) => 
   return null;
 }
 
-function FitView({ from, to }: { from: [number, number] | null; to: [number, number] | undefined }) {
+function FitView({ from, to }: { from: LatLng | null; to: LatLng | undefined }) {
   const map = useMap();
   useEffect(() => {
     if (from && to) map.fitBounds([from, to], { padding: [50, 50], maxZoom: 12 });
@@ -145,15 +141,21 @@ function FitView({ from, to }: { from: [number, number] | null; to: [number, num
   return null;
 }
 
-function MapInner({ chargers, coords, selected, onSelect, from }: Props) {
-  const { lang } = useLang();
+function MapInner({ chargers, selected, onSelect, from }: Props) {
+  const { t } = useLang();
   const [zoomActive, setZoomActive] = useState(false);
-  const target = coords[selected];
+  const target = chargers.find((c) => c.id === selected)?.position;
   return (
     <>
       <MapContainer
-        bounds={[[50.0, -5.8], [58.7, 1.8]]}
-        maxBounds={[[48.5, -11], [61.5, 4]]}
+        bounds={[
+          [50.0, -5.8],
+          [58.7, 1.8],
+        ]}
+        maxBounds={[
+          [48.5, -11],
+          [61.5, 4],
+        ]}
         maxBoundsViscosity={1}
         minZoom={5.5}
         zoomSnap={0.5}
@@ -164,31 +166,37 @@ function MapInner({ chargers, coords, selected, onSelect, from }: Props) {
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <Clusters chargers={chargers} coords={coords} selected={selected} onSelect={onSelect} />
+        <Clusters chargers={chargers} selected={selected} onSelect={onSelect} />
         {from && target && (
           <>
             <Polyline positions={[from, target]} pathOptions={{ color: ACCENT, weight: 3, dashArray: "8 6" }} />
-            <CircleMarker center={from} radius={7} pathOptions={{ color: ACCENT, weight: 3, fillColor: INK, fillOpacity: 1 }} />
+            <CircleMarker
+              center={from}
+              radius={7}
+              pathOptions={{ color: ACCENT, weight: 3, fillColor: INK, fillOpacity: 1 }}
+            />
           </>
         )}
         <FitView from={from} to={target} />
         <ClickToZoom onActiveChange={setZoomActive} />
       </MapContainer>
       <div className="map-legend mono">
-        <span><i className="lg-pin" /> {lang === "pl" ? "ładowarka" : "charger"}</span>
-        <span><i className="lg-cluster">3</i> {lang === "pl" ? "kilka ładowarek blisko siebie, kliknij aby przybliżyć" : "several chargers close together, click to zoom in"}</span>
-        <span><i className="lg-selected" /> {lang === "pl" ? "wybrana" : "selected"}</span>
+        <span>
+          <i className="lg-pin" /> {t.legendCharger}
+        </span>
+        <span>
+          <i className="lg-cluster">3</i> {t.legendCluster}
+        </span>
+        <span>
+          <i className="lg-selected" /> {t.legendSelected}
+        </span>
       </div>
-      {!zoomActive && (
-        <div className="map-hint mono">
-          {lang === "pl" ? "Kliknij mapę, aby przybliżać kółkiem" : "Click the map to zoom with the wheel"}
-        </div>
-      )}
+      {!zoomActive && <div className="map-hint mono">{t.mapZoomHint}</div>}
     </>
   );
 }
 
-class MapErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class MapErrorBoundary extends Component<{ children: ReactNode; message: string }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -197,15 +205,21 @@ class MapErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
     console.error("Map error:", error);
   }
   render() {
-    if (this.state.failed) return <p className="error">Map could not be displayed.</p>;
+    if (this.state.failed)
+      return (
+        <p className="error" role="alert">
+          {this.props.message}
+        </p>
+      );
     return this.props.children;
   }
 }
 
 export default function RealMap(props: Props) {
+  const { t } = useLang();
   return (
     <div className="real-map">
-      <MapErrorBoundary>
+      <MapErrorBoundary message={t.mapError}>
         <MapInner {...props} />
       </MapErrorBoundary>
     </div>
