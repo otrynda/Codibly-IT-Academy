@@ -1,0 +1,52 @@
+:root {
+  --skeleton: color-mix(in srgb, var(--ink) 10%, transparent);
+  --skeleton-shine: rgb(255 255 255 / 0.55);
+}
+:root[data-theme="dark"] { --skeleton-shine: rgb(255 255 255 / 0.08); }
+
+.skeleton {
+  display: block;
+  max-width: 100%;
+  background-color: var(--skeleton);
+  background-image: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent);
+  background-repeat: no-repeat;
+  background-size: 40% 100%;
+  background-position: -100% 0;
+  animation: skeleton-shine 1.6s ease-in-out infinite;
+}
+.skeleton-line { height: 0.9em; }
+.skeleton-circle { border-radius: 50%; }
+@keyframes skeleton-shine { to { background-position: 200% 0; } }
+
+.hero-skeleton { display: inline-block; width: 2.35em; height: 0.8em; vertical-align: baseline; }
+.ticker-skeleton { display: flex; gap: 28px; padding: 11px 0 11px 28px; overflow: hidden; }
+.ticker-skeleton .skeleton { --skeleton: color-mix(in srgb, var(--bg) 28%, transparent); flex: none; height: 0.95rem; }
+
+.mix-day-title { height: 0.9rem; margin: 2px 0 14px; }
+.pie-skeleton { width: 190px; height: 190px; mask: radial-gradient(circle closest-side, transparent 64%, #000 calc(64% + 1px)); }
+.mix-day .legend .skeleton { height: 0.8rem; margin: 2px 0; }
+
+.result-skeleton { border-left-color: var(--skeleton); }
+.result-skeleton .skeleton { margin-bottom: 12px; }
+.laptime-skeleton { font-size: clamp(40px, 8vw, 96px); width: 7.5em; height: 1em; }
+
+.ch-current .ch-text .skeleton + .skeleton { margin-top: 6px; }
+.mine .skeleton-line { height: 1em; }
+.week-skeleton { position: relative; overflow: hidden; }
+.week-skeleton .wk-day .skeleton { height: 0.75rem; margin: 2px auto 1px; }
+.wk-cell-skeleton { height: 22px; }
+.week-skeleton .skeleton { animation: none; }
+.week-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent) no-repeat;
+  background-size: 40% 100%;
+  background-position: -100% 0;
+  animation: skeleton-shine 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.sorted-note .skeleton { margin: 3px 0; }
+.pick-skeleton { display: flex; flex-direction: column; gap: 8px; padding: 10px 4px; border-bottom: 2px solid var(--line); }
+.pick-skeleton-name { height: 1.4rem; }
