@@ -1,9 +1,13 @@
 import express from "express";
 import { getEnergyMix, getBestWindow } from "./energy/energyService.js";
+import cors from "cors";
+import { reservationsRouter } from "./reservations/reservationRoutes.js";
 
 export const app = express();
 
 app.use(express.json());
+app.use(cors());
+app.use("/api", reservationsRouter);
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
