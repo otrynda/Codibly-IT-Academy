@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import EnergyMix from "./components/EnergyMix";
 import BestWindow from "./components/BestWindow";
 import ChargersMap from "./components/ChargersMap";
@@ -10,17 +10,14 @@ import { FUEL_NAMES, LangContext, useLang, type Lang } from "./i18n";
 type Theme = "light" | "dark";
 
 function App() {
-
   const [picked, setPicked] = useState<ChargingWindow | null>(null);
-
-
+  const [best, setBest] = useState<ChargingWindow | null>(null);
+  const onBest = useCallback((w: ChargingWindow | null) => setBest(w), []);
   const [days, setDays] = useState<DayMix[] | null>(null);
   const [mixError, setMixError] = useState<string | null>(null);
   useEffect(() => {
     getEnergyMix().then(setDays).catch((e) => setMixError(e.message));
   }, []);
-
-
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("lang") as Lang) ?? "en");
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem("theme") as Theme) ?? "light");
 
@@ -62,8 +59,8 @@ function App() {
       <main>
         <Hero days={days} />
         <EnergyMix days={days} error={mixError} />
-        <BestWindow onPick={(w) => setPicked({ ...w })} />
-        <Reservations prefill={picked} />
+        <BestWindow onPick={(w) => setPicked({ ...w })} onResult={onBest} />
+        <Reservations prefill={picked} best={best} />
         <ChargersMap />
       </main>
 
@@ -73,8 +70,6 @@ function App() {
     </LangContext.Provider>
   );
 }
-
-
 function Hero({ days }: { days: DayMix[] | null }) {
   const { t } = useLang();
   const today = days?.[0]?.cleanEnergyPercent;
@@ -90,9 +85,6 @@ function Hero({ days }: { days: DayMix[] | null }) {
     </section>
   );
 }
-
-
-
 function Ticker({ days }: { days: DayMix[] | null }) {
   const { lang } = useLang();
   const mix = days?.[0]?.mix.filter((f) => f.perc > 0) ?? [];

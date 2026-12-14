@@ -1,5 +1,7 @@
 import { Component, useEffect, type ReactNode } from "react";
-import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
+import L from "leaflet";
+
 import "leaflet/dist/leaflet.css";
 import type { Charger } from "../api";
 import { chargerLabel, useLang } from "../i18n";
@@ -12,7 +14,6 @@ type Props = {
   from: [number, number] | null;
 };
 
-
 function FitView({ from, to }: { from: [number, number] | null; to: [number, number] | undefined }) {
   const map = useMap();
   useEffect(() => {
@@ -21,14 +22,28 @@ function FitView({ from, to }: { from: [number, number] | null; to: [number, num
   return null;
 }
 
+function pinIcon(letter: string, active: boolean) {
+  return L.divIcon({
+    className: "",
+    html: `<span class="pin${active ? " active" : ""}">${letter}</span>`,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+    popupAnchor: [0, -11],
+  });
+}
+
 function MapInner({ chargers, coords, selected, onSelect, from }: Props) {
   const { lang } = useLang();
   const target = coords[selected];
   return (
     <MapContainer
       bounds={Object.values(coords)}
-      boundsOptions={{ padding: [40, 40] }}
-      scrollWheelZoom={false}
+      boundsOptions={{ padding: [30, 30] }}
+      maxBounds={[[48.5, -11], [61.5, 4]]}
+      maxBoundsViscosity={1}
+      minZoom={5.5}
+      zoomSnap={0.5}
+      scrollWheelZoom={true}
       style={{ height: "100%", width: "100%" }}
     >
       <TileLayer
@@ -36,23 +51,21 @@ function MapInner({ chargers, coords, selected, onSelect, from }: Props) {
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       {chargers.filter((c) => coords[c.id]).map((c) => (
-        <CircleMarker
+        <Marker
           key={c.id}
-          center={coords[c.id]}
-          radius={c.id === selected ? 12 : 9}
-          pathOptions={{ color: "#10201a", weight: 2, fillColor: "#FF4F1F", fillOpacity: c.id === selected ? 1 : 0.75 }}
+          position={coords[c.id]}
+          icon={pinIcon(c.name.slice(-1), c.id === selected)}
+          zIndexOffset={c.id === selected ? 1000 : 0}
           eventHandlers={{ click: () => onSelect(c.id) }}
         >
-          <Tooltip direction="top" offset={[0, -10]} permanent>{c.name.slice(-1)}</Tooltip>
           <Popup>
             <strong>{chargerLabel(c.name, lang)}</strong><br />
             {c.location} · {c.powerKw} kW
           </Popup>
-        </CircleMarker>
+        </Marker>
       ))}
       {from && target && (
         <>
-          {}
           <Polyline positions={[from, target]} pathOptions={{ color: "#FF4F1F", weight: 3, dashArray: "8 6" }} />
           <CircleMarker center={from} radius={7} pathOptions={{ color: "#FF4F1F", weight: 3, fillColor: "#10201a", fillOpacity: 1 }} />
         </>
@@ -61,7 +74,6 @@ function MapInner({ chargers, coords, selected, onSelect, from }: Props) {
     </MapContainer>
   );
 }
-
 
 class MapErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

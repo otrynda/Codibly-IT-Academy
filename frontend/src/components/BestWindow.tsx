@@ -1,18 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getBestWindow, type ChargingWindow } from "../api";
 import { formatLocal, useLang } from "../i18n";
-
-
 function hhmm(iso: string, locale: string): string {
-  return new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 }
 
-type Props = { onPick?: (w: ChargingWindow) => void };
+type Props = {
+  onPick?: (w: ChargingWindow) => void;
+  onResult?: (w: ChargingWindow | null) => void;
+};
 
-export default function BestWindow({ onPick }: Props) {
+function loadSaved(): ChargingWindow | null {
+  try {
+    const w = JSON.parse(localStorage.getItem("bestWindow") ?? "null") as ChargingWindow | null;
+    return w && new Date(w.end).getTime() > Date.now() ? w : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function BestWindow({ onPick, onResult }: Props) {
   const { t, locale } = useLang();
-  const [hours, setHours] = useState(3);
-  const [result, setResult] = useState<ChargingWindow | null>(null);
+  const [hours, setHours] = useState(() => Number(localStorage.getItem("bestHours")) || 3);
+  const [result, setResult] = useState<ChargingWindow | null>(loadSaved);
+
+  useEffect(() => {
+    localStorage.setItem("bestHours", String(hours));
+  }, [hours]);
+
+  useEffect(() => {
+    if (result) localStorage.setItem("bestWindow", JSON.stringify(result));
+    else localStorage.removeItem("bestWindow");
+    onResult?.(result);
+  }, [result, onResult]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,10 +70,9 @@ export default function BestWindow({ onPick }: Props) {
 
       {result && (
         <div className="result">
-          {}
           <p className="laptime">{hhmm(result.start, locale)} → {hhmm(result.end, locale)}</p>
           <p className="mono muted">
-            {formatLocal(result.start, locale)} – {formatLocal(result.end, locale)}
+            {formatLocal(result.start, locale)} – {formatLocal(result.end, locale)} (UK)
           </p>
           <p>{t.avgClean}: <b className="accent">{result.cleanEnergyPercent}%</b></p>
           {onPick && (

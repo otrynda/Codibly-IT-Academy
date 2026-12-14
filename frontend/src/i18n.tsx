@@ -2,7 +2,6 @@ import { createContext, useContext } from "react";
 
 export type Lang = "en" | "pl";
 
-
 const texts = {
   en: {
     tagline: "Charge your EV when the UK grid is cleanest.",
@@ -100,7 +99,6 @@ export const FUEL_NAMES: Record<Lang, Record<string, string>> = {
 
 export type Texts = (typeof texts)["en"];
 
-
 export const LangContext = createContext<Lang>("en");
 
 export function useLang() {
@@ -112,13 +110,12 @@ export function useLang() {
   };
 }
 
-
 export function formatLocal(iso: string, locale: string): string {
   return new Date(iso).toLocaleString(locale, {
+    timeZone: "Europe/London",
     weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   });
 }
-
 
 export function chargerLabel(name: string, lang: Lang): string {
   return lang === "pl" ? name.replace(/^Charger\b/, "Ładowarka") : name;

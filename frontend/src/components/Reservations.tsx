@@ -4,6 +4,7 @@ import {
   type BusySlot, type Charger, type ChargingWindow, type Reservation,
 } from "../api";
 import { chargerLabel, formatLocal, useLang } from "../i18n";
+import { fromUkInput, toUkInput, ukDayStarts, ukHourOfDay, UK_TZ } from "../ukTime";
 
 const HOUR = 3_600_000;
 const DAYS = 7;
@@ -17,7 +18,8 @@ const TEXT = {
     taken: "Taken",
     yours: "Yours",
     chosen: "Your choice",
-    hint: "Times are in your local time zone.",
+    best: "Cleanest window",
+    hint: "All times are UK time (Europe/London).",
     summary: "You are booking",
     pickFirst: "Pick a start hour in the calendar first.",
   },
@@ -29,33 +31,46 @@ const TEXT = {
     taken: "Zajęte",
     yours: "Twoje",
     chosen: "Twój wybór",
-    hint: "Godziny są w Twojej strefie czasowej.",
+    best: "Najczystsze okno",
+    hint: "Wszystkie godziny w czasie brytyjskim (UK).",
     summary: "Rezerwujesz",
     pickFirst: "Najpierw kliknij godzinę startu w kalendarzu.",
   },
 };
 
-function toInputValue(date: Date): string {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 16);
-}
-
 function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number) {
   return aStart < bEnd && bStart < aEnd;
 }
 
-type Props = { prefill: ChargingWindow | null };
+type Props = { prefill: ChargingWindow | null; best?: ChargingWindow | null };
 
-export default function Reservations({ prefill }: Props) {
+type SavedForm = { chargerId: number; start: string; duration: number };
+
+function loadForm(): SavedForm | null {
+  try {
+    return JSON.parse(localStorage.getItem("bookingForm") ?? "null") as SavedForm | null;
+  } catch {
+    return null;
+  }
+}
+
+export default function Reservations({ prefill, best }: Props) {
   const { t, locale, lang } = useLang();
   const x = TEXT[lang];
   const [chargers, setChargers] = useState<Charger[]>([]);
   const [busy, setBusy] = useState<BusySlot[]>([]);
   const [mine, setMine] = useState<Reservation[]>([]);
 
-  const [chargerId, setChargerId] = useState(1);
-  const [start, setStart] = useState("");
-  const [duration, setDuration] = useState(2);
+  const [saved] = useState(loadForm);
+  const [chargerId, setChargerId] = useState(saved?.chargerId ?? 1);
+  const [start, setStart] = useState(
+    saved && fromUkInput(saved.start) > Date.now() ? saved.start : "",
+  );
+  const [duration, setDuration] = useState(saved?.duration ?? 2);
+
+  useEffect(() => {
+    localStorage.setItem("bookingForm", JSON.stringify({ chargerId, start, duration }));
+  }, [chargerId, start, duration]);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
   async function reload() {
@@ -71,27 +86,20 @@ export default function Reservations({ prefill }: Props) {
 
   useEffect(() => {
     if (!prefill) return;
-    setStart(toInputValue(new Date(prefill.start)));
+    setStart(toUkInput(new Date(prefill.start).getTime()));
     const hours = (new Date(prefill.end).getTime() - new Date(prefill.start).getTime()) / HOUR;
     setDuration(Math.round(hours));
     setMessage(null);
     document.getElementById("reserve")?.scrollIntoView({ behavior: "smooth" });
   }, [prefill]);
 
-  const days = useMemo(() => {
-    const list: Date[] = [];
-    for (let i = 0; i < DAYS; i++) {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() + i);
-      list.push(d);
-    }
-    return list;
-  }, []);
+  const days = useMemo(() => ukDayStarts(DAYS), []);
 
   const now = Date.now();
-  const selStart = start ? new Date(start).getTime() : NaN;
+  const selStart = start ? fromUkInput(start) : NaN;
   const selEnd = selStart + duration * HOUR;
+  const bestStart = best ? new Date(best.start).getTime() : NaN;
+  const bestEnd = best ? new Date(best.end).getTime() : NaN;
 
   const slotsHere = busy
     .filter((s) => s.chargerId === chargerId)
@@ -120,7 +128,7 @@ export default function Reservations({ prefill }: Props) {
       return;
     }
     try {
-      await createReservation(chargerId, new Date(start).toISOString(), duration);
+      await createReservation(chargerId, new Date(fromUkInput(start)).toISOString(), duration);
       setMessage({ type: "ok", text: t.created });
       setStart("");
       await reload();
@@ -152,7 +160,7 @@ export default function Reservations({ prefill }: Props) {
 
       <h3 className="step">{x.step1}</h3>
       <div className="ch-tabs">
-        {chargers.map((c, i) => (
+        {chargers.map((c) => (
           <button
             key={c.id}
             type="button"
@@ -160,7 +168,7 @@ export default function Reservations({ prefill }: Props) {
             className={c.id === chargerId ? "active" : ""}
             onClick={() => setChargerId(c.id)}
           >
-            <span className="letter">{String.fromCharCode(65 + i)}</span>
+            <span className="letter">{c.name.slice(-1)}</span>
             <span className="ch-text">
               <strong>{chargerLabel(c.name, lang)}</strong>
               <small>{c.location} · {c.powerKw} kW</small>
@@ -173,33 +181,32 @@ export default function Reservations({ prefill }: Props) {
       <div className="week-wrap">
         <div className="week">
           <div className="wk-corner" />
-          {hours.map((h) => (
-            <div key={h} className="wk-hour">{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</div>
-          ))}
           {days.map((d) => (
-            <div key={d.toISOString()} className="wk-row">
-              <div className="wk-day">
-                {d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "numeric" })}
-              </div>
-              {hours.map((h) => {
-                const cell = new Date(d);
-                cell.setHours(h);
-                const cs = cell.getTime();
+            <div key={d} className="wk-day">
+              {new Date(d + 12 * HOUR).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "numeric", timeZone: UK_TZ })}
+            </div>
+          ))}
+          {hours.map((h) => (
+            <div key={h} className="wk-row">
+              <div className="wk-hour">{String(h).padStart(2, "0")}:00</div>
+              {days.map((d) => {
+                const cs = ukHourOfDay(d, h);
                 const state = cellState(cs);
                 const selected = !Number.isNaN(selStart) && overlaps(cs, cs + HOUR, selStart, selEnd);
-                const label = cell.toLocaleString(locale, {
-                  weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+                const isBest = !Number.isNaN(bestStart) && overlaps(cs, cs + HOUR, bestStart, bestEnd);
+                const label = new Date(cs).toLocaleString(locale, {
+                  weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: UK_TZ,
                 });
                 return (
                   <button
-                    key={h}
+                    key={d}
                     type="button"
-                    className={`wk-cell ${state}${selected ? " sel" : ""}`}
+                    className={`wk-cell ${state}${selected ? " sel" : ""}${isBest ? " best" : ""}`}
                     disabled={state !== "free"}
                     title={`${label} ${stateName[state]}`}
                     aria-label={`${label} ${stateName[state]}`}
                     onClick={() => {
-                      setStart(toInputValue(cell));
+                      setStart(toUkInput(cs));
                       setMessage(null);
                     }}
                   />
@@ -214,6 +221,7 @@ export default function Reservations({ prefill }: Props) {
         <span><i className="taken" /> {x.taken}</span>
         <span><i className="mine" /> {x.yours}</span>
         <span><i className="sel" /> {x.chosen}</span>
+        {best && <span><i className="best" /> {x.best} ({best.cleanEnergyPercent}%)</span>}
       </div>
 
       <h3 className="step">{x.step3}</h3>
