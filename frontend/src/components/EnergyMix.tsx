@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
-import { getEnergyMix, type DayMix } from "../api";
+import { useState } from "react";
+import type { DayMix } from "../api";
+import { FUEL_NAMES, useLang } from "../i18n";
 
-// Kolor dla każdego źródła energii
-const FUEL_COLORS: Record<string, string> = {
+
+export const FUEL_COLORS: Record<string, string> = {
   wind: "#4f9d8f", solar: "#e8b13a", hydro: "#3d7bb6", nuclear: "#8e6bbf",
   biomass: "#7a9a3c", gas: "#c9694a", coal: "#4a4a4a", imports: "#9aa3ad", other: "#c7b9a6",
 };
 
-// Zamienia listę udziałów na "conic-gradient", czyli kolorowe koło
+
 function pieBackground(mix: DayMix["mix"]): string {
   let start = 0;
   const parts = mix
@@ -21,47 +22,83 @@ function pieBackground(mix: DayMix["mix"]): string {
   return `conic-gradient(${parts.join(", ")})`;
 }
 
-function dayLabel(date: string, index: number): string {
-  const names = ["Today", "Tomorrow", "Day after tomorrow"];
-  const pretty = new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
-  return `${names[index] ?? ""} · ${pretty}`;
-}
 
-export default function EnergyMix() {
-  const [days, setDays] = useState<DayMix[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+type Props = { days: DayMix[] | null; error: string | null };
 
-  useEffect(() => {
-    getEnergyMix().then(setDays).catch((e) => setError(e.message));
-  }, []);
+export default function EnergyMix({ days, error }: Props) {
+  const { t, lang, locale } = useLang();
+  const [view, setView] = useState<"donut" | "bars">("donut");
 
-  if (error) return <p className="error">Could not load energy mix: {error}</p>;
-  if (!days) return <p className="loading">Loading energy mix… (the server may need ~50 s to wake up)</p>;
+  if (error) return <p className="error">{t.mixError}: {error}</p>;
+  if (!days) return <p className="loading">{t.mixLoading}</p>;
+
+  const fuelName = (fuel: string) => FUEL_NAMES[lang][fuel] ?? fuel;
+  const dayLabel = (date: string, i: number) =>
+    `${t.days[i] ?? ""} · ${new Date(date).toLocaleDateString(locale, { day: "numeric", month: "long" })}`;
 
   return (
-    <section className="card">
-      <h2>UK energy mix</h2>
-      <div className="mix-grid">
-        {days.map((day, i) => (
-          <article key={day.date} className="mix-day">
-            <h3>{dayLabel(day.date, i)}</h3>
-            <div className="pie" style={{ background: pieBackground(day.mix) }}>
-              <div className="pie-hole">
-                <strong>{day.cleanEnergyPercent ?? "–"}%</strong>
-                <span>clean</span>
+    <section className="card" data-label="MIX">
+      <div className="card-head">
+        <h2>{t.mixTitle}</h2>
+        {}
+        <div className="seg" role="group">
+          <button type="button" className={view === "donut" ? "active" : ""} onClick={() => setView("donut")}>{t.viewRings}</button>
+          <button type="button" className={view === "bars" ? "active" : ""} onClick={() => setView("bars")}>{t.viewBars}</button>
+        </div>
+      </div>
+
+      {view === "donut" ? (
+        <div className="mix-grid">
+          {days.map((day, i) => (
+            <article key={day.date} className="mix-day">
+              <h3>{dayLabel(day.date, i)}</h3>
+              <div className="pie" style={{ background: pieBackground(day.mix) }}>
+                <div className="pie-hole">
+                  <strong>{day.cleanEnergyPercent ?? "–"}%</strong>
+                  <span>{t.clean}</span>
+                </div>
+              </div>
+              <ul className="legend">
+                {day.mix.filter((f) => f.perc > 0).map((f) => (
+                  <li key={f.fuel}>
+                    <span className="dot" style={{ background: FUEL_COLORS[f.fuel] }} />
+                    {fuelName(f.fuel)} <b>{f.perc}%</b>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="bars">
+          {days.map((day, i) => (
+            <div key={day.date} className="bar-row">
+              <div className="bar-label">
+                <span>{dayLabel(day.date, i)}</span>
+                <b>{day.cleanEnergyPercent ?? "–"}% {t.clean}</b>
+              </div>
+              {}
+              <div className="bar">
+                {day.mix.filter((f) => f.perc > 0).map((f) => (
+                  <span
+                    key={f.fuel}
+                    style={{ width: `${f.perc}%`, background: FUEL_COLORS[f.fuel] }}
+                    title={`${fuelName(f.fuel)} ${f.perc}%`}
+                  />
+                ))}
               </div>
             </div>
-            <ul className="legend">
-              {day.mix.filter((f) => f.perc > 0).map((f) => (
-                <li key={f.fuel}>
-                  <span className="dot" style={{ background: FUEL_COLORS[f.fuel] }} />
-                  {f.fuel} <b>{f.perc}%</b>
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))}
-      </div>
+          ))}
+          <ul className="legend legend-inline">
+            {Object.keys(FUEL_COLORS).map((fuel) => (
+              <li key={fuel}>
+                <span className="dot" style={{ background: FUEL_COLORS[fuel] }} />
+                {fuelName(fuel)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

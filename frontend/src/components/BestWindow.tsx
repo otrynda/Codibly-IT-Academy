@@ -1,23 +1,23 @@
 import { useState } from "react";
 import { getBestWindow, type ChargingWindow } from "../api";
+import { formatLocal, useLang } from "../i18n";
 
-// Zamienia czas UTC z backendu na lokalny czas przeglądarki, np. "Mon, 15 Dec, 01:00"
-export function formatLocal(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-  });
+
+function hhmm(iso: string, locale: string): string {
+  return new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }
 
 type Props = { onPick?: (w: ChargingWindow) => void };
 
 export default function BestWindow({ onPick }: Props) {
+  const { t, locale } = useLang();
   const [hours, setHours] = useState(3);
   const [result, setResult] = useState<ChargingWindow | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault(); // formularz nie przeładowuje strony
+    e.preventDefault();
     setLoading(true);
     setError(null);
     try {
@@ -30,11 +30,11 @@ export default function BestWindow({ onPick }: Props) {
   }
 
   return (
-    <section className="card">
-      <h2>Best time to charge</h2>
+    <section className="card" data-label="BEST TIME">
+      <h2>{t.bestTitle}</h2>
       <form onSubmit={handleSubmit} className="row">
         <label>
-          Charging time
+          {t.chargingTime}
           <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
             {[1, 2, 3, 4, 5, 6].map((h) => (
               <option key={h} value={h}>{h} h</option>
@@ -42,7 +42,7 @@ export default function BestWindow({ onPick }: Props) {
           </select>
         </label>
         <button type="submit" disabled={loading}>
-          {loading ? "Searching…" : "Find cleanest window"}
+          {loading ? t.searching : t.find}
         </button>
       </form>
 
@@ -50,13 +50,15 @@ export default function BestWindow({ onPick }: Props) {
 
       {result && (
         <div className="result">
-          <p>
-            <strong>{formatLocal(result.start)}</strong> → <strong>{formatLocal(result.end)}</strong>
+          {}
+          <p className="laptime">{hhmm(result.start, locale)} → {hhmm(result.end, locale)}</p>
+          <p className="mono muted">
+            {formatLocal(result.start, locale)} – {formatLocal(result.end, locale)}
           </p>
-          <p>Average clean energy: <b>{result.cleanEnergyPercent}%</b></p>
+          <p>{t.avgClean}: <b className="accent">{result.cleanEnergyPercent}%</b></p>
           {onPick && (
             <button type="button" onClick={() => onPick(result)}>
-              Reserve a charger for this window
+              {t.reserveWindow}
             </button>
           )}
         </div>
