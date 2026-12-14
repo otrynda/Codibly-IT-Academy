@@ -12,6 +12,8 @@ const DAYS = 7;
 const TEXT = {
   en: {
     step1: "1. Pick a charger",
+    searchPh: "Search by city or code, e.g. Leeds or LDN-03",
+    onMap: "Show on map",
     step2: "2. Click a start hour",
     step3: "3. Confirm",
     free: "Free",
@@ -25,6 +27,8 @@ const TEXT = {
   },
   pl: {
     step1: "1. Wybierz ładowarkę",
+    searchPh: "Szukaj po mieście lub kodzie, np. Leeds albo LDN-03",
+    onMap: "Pokaż na mapie",
     step2: "2. Kliknij godzinę startu",
     step3: "3. Potwierdź",
     free: "Wolne",
@@ -42,9 +46,14 @@ function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number) {
   return aStart < bEnd && bStart < aEnd;
 }
 
-type Props = { prefill: ChargingWindow | null; best?: ChargingWindow | null };
+type Props = {
+  prefill: ChargingWindow | null;
+  best?: ChargingWindow | null;
+  selectedId: number;
+  onSelect: (id: number) => void;
+};
 
-type SavedForm = { chargerId: number; start: string; duration: number };
+type SavedForm = { start: string; duration: number };
 
 function loadForm(): SavedForm | null {
   try {
@@ -54,7 +63,7 @@ function loadForm(): SavedForm | null {
   }
 }
 
-export default function Reservations({ prefill, best }: Props) {
+export default function Reservations({ prefill, best, selectedId, onSelect }: Props) {
   const { t, locale, lang } = useLang();
   const x = TEXT[lang];
   const [chargers, setChargers] = useState<Charger[]>([]);
@@ -62,15 +71,16 @@ export default function Reservations({ prefill, best }: Props) {
   const [mine, setMine] = useState<Reservation[]>([]);
 
   const [saved] = useState(loadForm);
-  const [chargerId, setChargerId] = useState(saved?.chargerId ?? 1);
+  const chargerId = selectedId;
+  const [query, setQuery] = useState("");
   const [start, setStart] = useState(
     saved && fromUkInput(saved.start) > Date.now() ? saved.start : "",
   );
   const [duration, setDuration] = useState(saved?.duration ?? 2);
 
   useEffect(() => {
-    localStorage.setItem("bookingForm", JSON.stringify({ chargerId, start, duration }));
-  }, [chargerId, start, duration]);
+    localStorage.setItem("bookingForm", JSON.stringify({ start, duration }));
+  }, [start, duration]);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
   async function reload() {
@@ -94,6 +104,12 @@ export default function Reservations({ prefill, best }: Props) {
   }, [prefill]);
 
   const days = useMemo(() => ukDayStarts(DAYS), []);
+
+  const current = chargers.find((c) => c.id === chargerId);
+  const q = query.trim().toLowerCase();
+  const matches = q
+    ? chargers.filter((c) => `${c.name} ${c.location}`.toLowerCase().includes(q)).slice(0, 8)
+    : [];
 
   const now = Date.now();
   const selStart = start ? fromUkInput(start) : NaN;
@@ -159,23 +175,41 @@ export default function Reservations({ prefill, best }: Props) {
       <h2>{t.reserveTitle}</h2>
 
       <h3 className="step">{x.step1}</h3>
-      <div className="ch-tabs">
-        {chargers.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={c.id === chargerId}
-            className={c.id === chargerId ? "active" : ""}
-            onClick={() => setChargerId(c.id)}
-          >
-            <span className="letter">{c.name.slice(-1)}</span>
-            <span className="ch-text">
-              <strong>{chargerLabel(c.name, lang)}</strong>
-              <small>{c.location} · {c.powerKw} kW</small>
-            </span>
-          </button>
-        ))}
+      <div className="ch-search">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={x.searchPh}
+          aria-label={x.searchPh}
+        />
+        {matches.length > 0 && (
+          <ul className="ch-suggest">
+            {matches.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelect(c.id);
+                    setQuery("");
+                  }}
+                >
+                  <b>{chargerLabel(c.name, lang)}</b> {c.location} · {c.powerKw} kW
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+      {current && (
+        <div className="ch-current">
+          <span className="ch-code">{chargerLabel(current.name, lang)}</span>
+          <span className="ch-text">
+            <strong>{current.location}</strong>
+            <small>{current.powerKw} kW</small>
+          </span>
+          <a href="#map" className="text-btn">{x.onMap}</a>
+        </div>
+      )}
 
       <h3 className="step">{x.step2} <span className="muted hint">{x.hint}</span></h3>
       <div className="week-wrap">

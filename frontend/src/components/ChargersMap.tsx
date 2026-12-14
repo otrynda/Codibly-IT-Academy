@@ -1,20 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getChargers, type Charger } from "../api";
 import { chargerLabel, useLang } from "../i18n";
+import { COORDS } from "../chargerCoords";
 import RealMap from "./RealMap";
 
-export const COORDS: Record<number, [number, number]> = {
-  1: [51.5308, -0.1238],
-  2: [53.4774, -2.2309],
-  3: [55.9521, -3.1893],
-  4: [51.4491, -2.5813],
-  5: [52.4778, -1.8990],
-  6: [53.7950, -1.5476],
-  7: [55.8590, -4.2580],
-  8: [51.4757, -3.1791],
-  9: [54.9683, -1.6174],
-  10: [52.1943, 0.1373],
-};
+export { COORDS };
 
 export function formatCoords([lat, lng]: [number, number]): string {
   return `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? "E" : "W"}`;
@@ -36,29 +26,64 @@ async function geocode(address: string): Promise<[number, number] | null> {
   return [Number(data[0].lat), Number(data[0].lon)];
 }
 
-const NEAREST = 5;
-const POWERS = [0, 11, 22, 50];
+const FIRST = 10;
+const PAGE = 10;
+const POWERS = [0, 11, 22, 50, 150];
 
 const TEXT = {
-  en: { nearest: "Nearest", showAll: "Show all", showLess: "Show nearest only", all: "All", power: "Power", sorted: "Sorted by distance from" },
-  pl: { nearest: "Najbliższa", showAll: "Pokaż wszystkie", showLess: "Pokaż tylko najbliższe", all: "Wszystkie", power: "Moc", sorted: "Posortowane wg odległości od" },
+  en: {
+    nearest: "Nearest", showAll: "Show all", all: "All", power: "Power",
+    sorted: "Sorted by distance from", count: "chargers", clear: "Clear",
+  },
+  pl: {
+    nearest: "Najbliższa", showAll: "Pokaż wszystkie", all: "Wszystkie", power: "Moc",
+    sorted: "Posortowane wg odległości od", count: "ładowarek", clear: "Wyczyść",
+  },
 };
 
-export default function ChargersMap() {
+type Props = { selectedId: number; onSelect: (id: number) => void };
+
+export default function ChargersMap({ selectedId, onSelect }: Props) {
   const { t, lang } = useLang();
+  const x = TEXT[lang];
   const [chargers, setChargers] = useState<Charger[]>([]);
   const [address, setAddress] = useState("");
-  const [targetId, setTargetId] = useState(1);
   const [from, setFrom] = useState<[number, number] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [power, setPower] = useState(0);
   const [showAll, setShowAll] = useState(false);
-  const x = TEXT[lang];
+  const [limit, setLimit] = useState(FIRST);
+  const sentinel = useRef<HTMLLIElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
 
   useEffect(() => {
     getChargers().then(setChargers).catch((e) => setError(e.message));
   }, []);
+
+  const list = useMemo(() => {
+    const filtered = chargers.filter((c) => COORDS[c.id] && (power === 0 || c.powerKw === power));
+    if (!from) return [...filtered].sort((a, b) => a.name.localeCompare(b.name));
+    return [...filtered].sort((a, b) => distanceKm(from, COORDS[a.id]) - distanceKm(from, COORDS[b.id]));
+  }, [chargers, from, power]);
+
+  const visible = list.slice(0, showAll ? limit : FIRST);
+
+  useEffect(() => {
+    if (!showAll || !sentinel.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) setLimit((l) => l + PAGE);
+      },
+      { root: listRef.current, rootMargin: "80px" },
+    );
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [showAll, visible.length]);
+
+  useEffect(() => {
+    document.getElementById(`pick-${selectedId}`)?.scrollIntoView({ block: "nearest" });
+  }, [selectedId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -69,11 +94,13 @@ export default function ChargersMap() {
       if (!point) setError(t.notFound);
       setFrom(point);
       setShowAll(false);
+      setLimit(FIRST);
+      listRef.current?.scrollTo({ top: 0 });
       if (point) {
         const nearest = chargers
           .filter((c) => COORDS[c.id] && (power === 0 || c.powerKw === power))
           .sort((a, b) => distanceKm(point, COORDS[a.id]) - distanceKm(point, COORDS[b.id]))[0];
-        if (nearest) setTargetId(nearest.id);
+        if (nearest) onSelect(nearest.id);
       }
     } catch {
       setError(t.notFound);
@@ -82,24 +109,24 @@ export default function ChargersMap() {
     }
   }
 
+  function clearSearch() {
+    setFrom(null);
+    setAddress("");
+    setShowAll(false);
+    setLimit(FIRST);
+  }
+
   const gmapsUrl = (id: number) =>
     `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${encodeURIComponent(address)}&destination=${COORDS[id].join(",")}`;
 
-  const list = useMemo(() => {
-    const filtered = chargers.filter((c) => COORDS[c.id] && (power === 0 || c.powerKw === power));
-    if (!from) return filtered;
-    return [...filtered].sort((a, b) => distanceKm(from, COORDS[a.id]) - distanceKm(from, COORDS[b.id]));
-  }, [chargers, from, power]);
-  const visible = from && !showAll ? list.slice(0, NEAREST) : list;
-
-  const km = from && COORDS[targetId] ? Math.round(distanceKm(from, COORDS[targetId])) : null;
+  const km = from && COORDS[selectedId] ? Math.round(distanceKm(from, COORDS[selectedId])) : null;
 
   return (
-    <section className="card" data-label="MAP">
+    <section className="card" id="map" data-label="MAP">
       <h2>{t.mapTitle}</h2>
 
       <div className="map-layout">
-        <RealMap chargers={list} coords={COORDS} selected={targetId} onSelect={setTargetId} from={from} />
+        <RealMap chargers={list} coords={COORDS} selected={selectedId} onSelect={onSelect} from={from} />
 
         <div className="map-side">
           <form onSubmit={handleSubmit} className="row">
@@ -118,47 +145,49 @@ export default function ChargersMap() {
           <div className="power-filter mono" role="group" aria-label={x.power}>
             <span>{x.power}:</span>
             {POWERS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                className={p === power ? "active" : ""}
-                onClick={() => setPower(p)}
-              >
+              <button key={p} type="button" className={p === power ? "active" : ""} onClick={() => setPower(p)}>
                 {p === 0 ? x.all : `${p} kW`}
               </button>
             ))}
           </div>
 
-          {from && <p className="muted mono sorted-note">{x.sorted}: {address}</p>}
+          <p className="muted mono sorted-note">
+            {from ? (
+              <>
+                {x.sorted}: {address} ·{" "}
+                <button type="button" className="text-btn" onClick={clearSearch}>{x.clear}</button>
+              </>
+            ) : (
+              `${list.length} ${x.count}`
+            )}
+          </p>
 
-          <ul className="charger-pick">
+          <ul className={`charger-pick${showAll ? " scrolling" : ""}`} ref={listRef}>
             {visible.map((c, i) => (
-              <li key={c.id}>
+              <li key={c.id} id={`pick-${c.id}`}>
                 <button
                   type="button"
-                  className={c.id === targetId ? "active" : ""}
-                  onClick={() => setTargetId(c.id)}
+                  className={c.id === selectedId ? "active" : ""}
+                  onClick={() => onSelect(c.id)}
                 >
-                  <span className="pick-letter">{c.name.slice(-1)}</span>
                   <span className="pick-body">
                     <strong>
                       {chargerLabel(c.name, lang)}
                       {from && i === 0 && <em className="nearest-badge">{x.nearest}</em>}
                     </strong>
                     <span>{c.location} · {c.powerKw} kW</span>
-                    {from ? (
-                      <span className="coords">{Math.round(distanceKm(from, COORDS[c.id]))} km</span>
-                    ) : (
-                      <span className="coords">{formatCoords(COORDS[c.id])}</span>
-                    )}
                   </span>
+                  {from && (
+                    <span className="pick-km mono">{Math.round(distanceKm(from, COORDS[c.id]))} km</span>
+                  )}
                 </button>
               </li>
             ))}
+            {showAll && visible.length < list.length && <li ref={sentinel} className="sentinel" />}
           </ul>
-          {from && list.length > NEAREST && (
-            <button type="button" className="link-btn" onClick={() => setShowAll(!showAll)}>
-              {showAll ? x.showLess : `${x.showAll} (${list.length})`}
+          {!showAll && list.length > FIRST && (
+            <button type="button" className="link-btn" onClick={() => setShowAll(true)}>
+              {x.showAll} ({list.length})
             </button>
           )}
 
@@ -168,8 +197,8 @@ export default function ChargersMap() {
               {t.distance}: <b>{km} km</b>
             </p>
           )}
-          {from && COORDS[targetId] && (
-            <a className="gmaps" href={gmapsUrl(targetId)} target="_blank" rel="noreferrer">
+          {from && COORDS[selectedId] && (
+            <a className="gmaps" href={gmapsUrl(selectedId)} target="_blank" rel="noreferrer">
               {t.gmaps}
             </a>
           )}

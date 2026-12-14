@@ -12,6 +12,10 @@ type Theme = "light" | "dark";
 function App() {
   const [picked, setPicked] = useState<ChargingWindow | null>(null);
   const [best, setBest] = useState<ChargingWindow | null>(null);
+  const [chargerId, setChargerId] = useState(() => Number(localStorage.getItem("chargerId")) || 1);
+  useEffect(() => {
+    localStorage.setItem("chargerId", String(chargerId));
+  }, [chargerId]);
   const onBest = useCallback((w: ChargingWindow | null) => setBest(w), []);
   const [days, setDays] = useState<DayMix[] | null>(null);
   const [mixError, setMixError] = useState<string | null>(null);
@@ -60,8 +64,8 @@ function App() {
         <Hero days={days} />
         <EnergyMix days={days} error={mixError} />
         <BestWindow onPick={(w) => setPicked({ ...w })} onResult={onBest} />
-        <Reservations prefill={picked} best={best} />
-        <ChargersMap />
+        <Reservations prefill={picked} best={best} selectedId={chargerId} onSelect={setChargerId} />
+        <ChargersMap selectedId={chargerId} onSelect={setChargerId} />
       </main>
 
       <footer className="footer mono">
