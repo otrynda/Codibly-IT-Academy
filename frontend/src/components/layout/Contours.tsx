@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { contours } from "d3-contour";
-import type { DayMix } from "../api";
+import type { DayMix } from "../../api";
 
 const GW = 150;
 const GH = 60;
@@ -44,13 +44,16 @@ function buildPaths(t: number, bias: number[]): string[] {
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) values[y * GW + x] = height(x, y, t, bias);
   }
-  return contours().size([GW, GH]).thresholds(THRESHOLDS)(values).map((c) =>
-    c.coordinates
-      .flat()
-      .map((ring) => chaikin(chaikin(ring)))
-      .map((ring) => "M" + ring.map(([x, y]) => `${(x * CELL).toFixed(1)},${(y * CELL).toFixed(1)}`).join("L") + "Z")
-      .join("")
-  );
+  return contours()
+    .size([GW, GH])
+    .thresholds(THRESHOLDS)(values)
+    .map((c) =>
+      c.coordinates
+        .flat()
+        .map((ring) => chaikin(chaikin(ring)))
+        .map((ring) => "M" + ring.map(([x, y]) => `${(x * CELL).toFixed(1)},${(y * CELL).toFixed(1)}`).join("L") + "Z")
+        .join(""),
+    );
 }
 
 export default function Contours({ days }: { days: DayMix[] | null }) {
@@ -66,6 +69,8 @@ export default function Contours({ days }: { days: DayMix[] | null }) {
     };
     draw(0);
 
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
     let timer = 0;
     let visible = true;
     const t0 = performance.now();
@@ -78,7 +83,8 @@ export default function Contours({ days }: { days: DayMix[] | null }) {
     };
     const observer = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
-      if (visible && !document.hidden) start(); else stop();
+      if (visible && !document.hidden) start();
+      else stop();
     });
     if (svgRef.current) observer.observe(svgRef.current);
     const onVisibility = () => (document.hidden || !visible ? stop() : start());
@@ -100,7 +106,12 @@ export default function Contours({ days }: { days: DayMix[] | null }) {
       aria-hidden="true"
     >
       {THRESHOLDS.map((_, i) => (
-        <path key={i} ref={(el) => { refs.current[i] = el; }} />
+        <path
+          key={i}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+        />
       ))}
     </svg>
   );

@@ -1,109 +1,68 @@
 import { useCallback, useEffect, useState } from "react";
-import EnergyMix from "./components/EnergyMix";
-import BestWindow from "./components/BestWindow";
-import ChargersMap from "./components/ChargersMap";
-import Reservations from "./components/Reservations";
-import Contours from "./components/Contours";
-import { getEnergyMix, type ChargingWindow, type DayMix } from "./api";
-import { FUEL_NAMES, LangContext, useLang, type Lang } from "./i18n";
+import { getEnergyMix, type ChargingWindow } from "./api";
+import Footer from "./components/layout/Footer";
+import Header from "./components/layout/Header";
+import Hero from "./components/layout/Hero";
+import Ticker from "./components/layout/Ticker";
+import BestWindow from "./features/energy/BestWindow";
+import EnergyMix from "./features/energy/EnergyMix";
+import ChargersMap from "./features/map/ChargersMap";
+import Reservations, { type WindowRequest } from "./features/reservations/Reservations";
+import { useApiData } from "./hooks/useApiData";
+import { useChargers } from "./hooks/useChargers";
+import { useStoredState } from "./hooks/useStoredState";
+import { useTheme } from "./hooks/useTheme";
+import { LangContext, LANGS, type Lang } from "./i18n";
+import { readChoice, readPositiveInt } from "./lib/storage";
 
-type Theme = "light" | "dark";
+export default function App() {
+  const [lang, setLang] = useStoredState<Lang>("lang", () => readChoice("lang", LANGS, "en"));
+  const [theme, setTheme] = useTheme();
+  const [chargerId, setChargerId] = useStoredState("chargerId", () => readPositiveInt("chargerId", 1));
 
-function App() {
-  const [picked, setPicked] = useState<ChargingWindow | null>(null);
+  const { chargers, error: chargersError, loading: chargersLoading } = useChargers();
+  const { data: days, error: mixError, loading: mixLoading } = useApiData(getEnergyMix);
   const [best, setBest] = useState<ChargingWindow | null>(null);
-  const [chargerId, setChargerId] = useState(() => Number(localStorage.getItem("chargerId")) || 1);
-  useEffect(() => {
-    localStorage.setItem("chargerId", String(chargerId));
-  }, [chargerId]);
-  const onBest = useCallback((w: ChargingWindow | null) => setBest(w), []);
-  const [days, setDays] = useState<DayMix[] | null>(null);
-  const [mixError, setMixError] = useState<string | null>(null);
-  useEffect(() => {
-    getEnergyMix().then(setDays).catch((e) => setMixError(e.message));
-  }, []);
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("lang") as Lang) ?? "en");
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem("theme") as Theme) ?? "light");
+  const [windowRequest, setWindowRequest] = useState<WindowRequest | null>(null);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem("theme", theme);
-  }, [theme]);
+  const onBest = useCallback((w: ChargingWindow | null) => setBest(w), []);
+  const onPick = useCallback(
+    (w: ChargingWindow) => setWindowRequest((prev) => ({ window: w, id: (prev?.id ?? 0) + 1 })),
+    [],
+  );
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    localStorage.setItem("lang", lang);
   }, [lang]);
+
+  useEffect(() => {
+    if (chargers.length > 0 && !chargers.some((c) => c.id === chargerId)) {
+      setChargerId(chargers[0].id);
+    }
+  }, [chargers, chargerId, setChargerId]);
 
   return (
     <LangContext.Provider value={lang}>
-      <header className="topbar">
-        <div className="brand">
-          <span className="logo" aria-hidden="true">⚡</span>
-          <span>EV/CHARGE</span>
-        </div>
-        <div className="toggles">
-          <div className="lang-switch" role="group" aria-label="Language">
-            <button type="button" className={lang === "en" ? "active" : ""} onClick={() => setLang("en")}>EN</button>
-            <button type="button" className={lang === "pl" ? "active" : ""} onClick={() => setLang("pl")}>PL</button>
-          </div>
-          <button
-            type="button"
-            className="theme-toggle"
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-            aria-label="Toggle theme"
-          >
-            {theme === "light" ? "☾" : "☀"}
-          </button>
-        </div>
-      </header>
-
-      <Ticker days={days} />
+      <Header lang={lang} onLang={setLang} theme={theme} onTheme={setTheme} />
+      <Ticker days={days} loading={mixLoading} />
 
       <main>
-        <Hero days={days} />
-        <EnergyMix days={days} error={mixError} />
-        <BestWindow onPick={(w) => setPicked({ ...w })} onResult={onBest} />
-        <Reservations prefill={picked} best={best} selectedId={chargerId} onSelect={setChargerId} />
-        <ChargersMap selectedId={chargerId} onSelect={setChargerId} />
+        <Hero days={days} loading={mixLoading} />
+        <EnergyMix days={days} loading={mixLoading} error={mixError} />
+        <BestWindow onPick={onPick} onResult={onBest} />
+        <Reservations
+          chargers={chargers}
+          chargersLoading={chargersLoading}
+          chargersError={chargersError}
+          windowRequest={windowRequest}
+          best={best}
+          selectedId={chargerId}
+          onSelect={setChargerId}
+        />
+        <ChargersMap chargers={chargers} loading={chargersLoading} selectedId={chargerId} onSelect={setChargerId} />
       </main>
 
-      <footer className="footer mono">
-        Data: Carbon Intensity API (NESO) · Map: © OpenStreetMap · Codibly IT Academy 2026
-      </footer>
+      <Footer />
     </LangContext.Provider>
   );
 }
-function Hero({ days }: { days: DayMix[] | null }) {
-  const { t } = useLang();
-  const today = days?.[0]?.cleanEnergyPercent;
-  return (
-    <section className="hero">
-      <Contours days={days} />
-      <h1>EV Charging<br />Planner</h1>
-      <div className="hero-stat">
-        <span className="big">{today ?? "--"}%</span>
-        <span className="mono">{t.heroLabel}</span>
-      </div>
-      <p className="lead">{t.tagline}</p>
-    </section>
-  );
-}
-function Ticker({ days }: { days: DayMix[] | null }) {
-  const { lang } = useLang();
-  const mix = days?.[0]?.mix.filter((f) => f.perc > 0) ?? [];
-  if (mix.length === 0) return <div className="ticker" />;
-  const items = mix.map((f) => `${(FUEL_NAMES[lang][f.fuel] ?? f.fuel).toUpperCase()} ${f.perc}%`);
-  const row = [...items, ...items, ...items];
-  return (
-    <div className="ticker" aria-hidden="true">
-      <div className="track">
-        {[...row, ...row].map((text, i) => (
-          <span key={i}>{text} ●</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export default App;
