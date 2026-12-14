@@ -73,7 +73,7 @@ export default function Reservations({ prefill, best, selectedId, onSelect }: Pr
   const [saved] = useState(loadForm);
   const chargerId = selectedId;
   const [query, setQuery] = useState("");
-  const [start, setStart] = useState(
+  const [start, setStart] = useState(() =>
     saved && fromUkInput(saved.start) > Date.now() ? saved.start : "",
   );
   const [duration, setDuration] = useState(saved?.duration ?? 2);
@@ -91,16 +91,34 @@ export default function Reservations({ prefill, best, selectedId, onSelect }: Pr
   }
 
   useEffect(() => {
-    reload().catch((e) => setMessage({ type: "error", text: e.message }));
+    Promise.all([getChargers(), getBusySlots(), getMyReservations()])
+      .then(([c, b, m]) => {
+        setChargers(c);
+        setBusy(b);
+        setMine(m);
+      })
+      .catch((e) => setMessage({ type: "error", text: e.message }));
   }, []);
 
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!prefill) return;
-    setStart(toUkInput(new Date(prefill.start).getTime()));
-    const hours = (new Date(prefill.end).getTime() - new Date(prefill.start).getTime()) / HOUR;
-    setDuration(Math.round(hours));
-    setMessage(null);
-    document.getElementById("reserve")?.scrollIntoView({ behavior: "smooth" });
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const [lastPrefill, setLastPrefill] = useState(prefill);
+  if (prefill !== lastPrefill) {
+    setLastPrefill(prefill);
+    if (prefill) {
+      setStart(toUkInput(new Date(prefill.start).getTime()));
+      const hours = (new Date(prefill.end).getTime() - new Date(prefill.start).getTime()) / HOUR;
+      setDuration(Math.round(hours));
+      setMessage(null);
+    }
+  }
+
+  useEffect(() => {
+    if (prefill) document.getElementById("reserve")?.scrollIntoView({ behavior: "smooth" });
   }, [prefill]);
 
   const days = useMemo(() => ukDayStarts(DAYS), []);
@@ -111,7 +129,6 @@ export default function Reservations({ prefill, best, selectedId, onSelect }: Pr
     ? chargers.filter((c) => `${c.name} ${c.location}`.toLowerCase().includes(q)).slice(0, 8)
     : [];
 
-  const now = Date.now();
   const selStart = start ? fromUkInput(start) : NaN;
   const selEnd = selStart + duration * HOUR;
   const bestStart = best ? new Date(best.start).getTime() : NaN;

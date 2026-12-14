@@ -52,8 +52,12 @@ function Clusters({ chargers, coords, selected, onSelect }: Omit<Props, "from">)
   const markersRef = useRef(new Map<number, L.Marker>());
   const onSelectRef = useRef(onSelect);
   const selectedTitleRef = useRef("");
-  selectedTitleRef.current = chargers.find((c) => c.id === selected)?.name ?? "";
-  onSelectRef.current = onSelect;
+  const selectedTitle = chargers.find((c) => c.id === selected)?.name ?? "";
+
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+    selectedTitleRef.current = selectedTitle;
+  }, [onSelect, selectedTitle]);
 
   useEffect(() => {
     const group = L.markerClusterGroup({

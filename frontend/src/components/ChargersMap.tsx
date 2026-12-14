@@ -4,12 +4,6 @@ import { chargerLabel, useLang } from "../i18n";
 import { COORDS } from "../chargerCoords";
 import RealMap from "./RealMap";
 
-export { COORDS };
-
-export function formatCoords([lat, lng]: [number, number]): string {
-  return `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? "E" : "W"}`;
-}
-
 function distanceKm([lat1, lng1]: [number, number], [lat2, lng2]: [number, number]): number {
   const R = 6371;
   const rad = (d: number) => (d * Math.PI) / 180;
