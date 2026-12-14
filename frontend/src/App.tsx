@@ -65,8 +65,6 @@ function App() {
         <BestWindow onPick={(w) => setPicked({ ...w })} />
         <Reservations prefill={picked} />
         <ChargersMap />
-        <ChargersMap />
-        <Reservations prefill={picked} />
       </main>
 
       <footer className="footer mono">
