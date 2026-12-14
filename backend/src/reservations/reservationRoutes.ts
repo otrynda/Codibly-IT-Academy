@@ -67,14 +67,14 @@ reservationsRouter.post("/reservations", async (req, res) => {
        RETURNING id, charger_id AS "chargerId", starts_at AS "startsAt", ends_at AS "endsAt"`,
       [chargerId, clientId, start, end]
     );
-    res.status(201).json(result.rows[0]);          // 201 = utworzono
+    res.status(201).json(result.rows[0]);
   } catch (error) {
     const code = (error as { code?: string }).code;
-    if (code === "23P01") {                         // baza: termin się nakłada
+    if (code === "23P01") {
       res.status(409).json({ error: "This slot is already taken" });
       return;
     }
-    if (code === "23503") {                         // baza: nie ma takiej ładowarki
+    if (code === "23503") {
       res.status(404).json({ error: "Charger not found" });
       return;
     }
@@ -92,5 +92,5 @@ reservationsRouter.delete("/reservations/:id", async (req, res) => {
     res.status(404).json({ error: "Reservation not found" });
     return;
   }
-  res.status(204).end();                            // 204 = usunięto, brak treści
+  res.status(204).end();
 });

@@ -53,7 +53,7 @@ export function averageMix(intervals: GenerationInterval[]): FuelShare[] {
 }
 
 
-// Szuka najczystszego okna: hours godzin = hours * 2 półgodzin pod rząd
+
 export function findBestWindow(intervals: GenerationInterval[], hours: number) {
   const size = hours * 2;
   if (intervals.length < size) {
