@@ -122,9 +122,11 @@ function ClickToZoom({ onActiveChange }: { onActiveChange: (active: boolean) => 
       onActiveChange(false);
     };
     map.on("click", enable);
+    map.on("dragstart", enable);
     map.on("mouseout", disable);
     return () => {
       map.off("click", enable);
+      map.off("dragstart", enable);
       map.off("mouseout", disable);
     };
   }, [map, onActiveChange]);

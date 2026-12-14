@@ -33,11 +33,11 @@ const POWERS = [0, 11, 22, 50, 150];
 const TEXT = {
   en: {
     nearest: "Nearest", showAll: "Show all", all: "All", power: "Power",
-    sorted: "Sorted by distance from", count: "chargers", clear: "Clear",
+    sorted: "Sorted by distance from", count: "chargers, A-Z. Enter an address above to see the 10 nearest.", clear: "Clear",
   },
   pl: {
     nearest: "Najbliższa", showAll: "Pokaż wszystkie", all: "Wszystkie", power: "Moc",
-    sorted: "Posortowane wg odległości od", count: "ładowarek", clear: "Wyczyść",
+    sorted: "Posortowane wg odległości od", count: "ładowarek, alfabetycznie. Wpisz adres wyżej, aby zobaczyć 10 najbliższych.", clear: "Wyczyść",
   },
 };
 
