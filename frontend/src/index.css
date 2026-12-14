@@ -1,3 +1,164 @@
-.pie { width: 180px; height: 180px; border-radius: 50%; display: grid; place-items: center; }
-.pie-hole { width: 60%; height: 60%; border-radius: 50%; background: #fff; display: grid; place-items: center; align-content: center; }
-.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+:root {
+  --bg: #f4f1ea;
+  --card: #fffdf8;
+  --ink: #1f2a24;
+  --muted: #6b7068;
+  --line: #ddd6c8;
+  --accent: #2f6f5e;
+  --accent-dark: #24574a;
+  --error: #b3412e;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 40px 20px 80px;
+}
+
+h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; }
+h1 { font-size: 2.4rem; margin: 0 0 4px; }
+h1::after {
+  content: "";
+  display: block;
+  width: 64px;
+  height: 4px;
+  margin-top: 10px;
+  background: var(--accent);
+}
+h2 { font-size: 1.5rem; margin: 0 0 18px; }
+h3 { font-size: 1rem; margin: 0 0 12px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 24px;
+  margin-top: 28px;
+}
+
+/* ---------- Miks energii ---------- */
+.mix-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 24px;
+}
+.mix-day { display: flex; flex-direction: column; align-items: center; }
+.pie {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.pie-hole {
+  width: 62%;
+  height: 62%;
+  border-radius: 50%;
+  background: var(--card);
+  display: grid;
+  place-items: center;
+  align-content: center;
+}
+.pie-hole strong { font-size: 1.4rem; color: var(--accent); }
+.pie-hole span { font-size: 0.8rem; color: var(--muted); }
+
+.legend {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+  font-size: 0.85rem;
+  text-transform: capitalize;
+}
+.legend b { font-weight: 600; margin-left: 4px; }
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+
+/* ---------- Formularze ---------- */
+.row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+select, input {
+  font: inherit;
+  font-size: 0.95rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+}
+button {
+  font: inherit;
+  padding: 9px 16px;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+button:hover { background: var(--accent-dark); }
+button:disabled { opacity: 0.6; cursor: wait; }
+
+.result {
+  margin-top: 18px;
+  padding: 16px;
+  border-left: 4px solid var(--accent);
+  background: #eef4f0;
+}
+.result p { margin: 0 0 8px; }
+
+/* ---------- Ładowarki i rezerwacje ---------- */
+.chargers {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.chargers li {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 12px;
+  font-size: 0.9rem;
+}
+.busy { margin-top: 6px; font-size: 0.8rem; color: var(--error); }
+
+.mine { list-style: none; padding: 0; margin: 0; }
+.mine li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mine button { background: transparent; color: var(--error); border: 1px solid var(--error); }
+.mine button:hover { background: var(--error); color: #fff; }
+
+/* ---------- Komunikaty ---------- */
+.ok { color: var(--accent); }
+.error { color: var(--error); }
+.muted, .loading { color: var(--muted); }

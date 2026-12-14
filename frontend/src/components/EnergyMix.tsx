@@ -23,7 +23,7 @@ function pieBackground(mix: DayMix["mix"]): string {
 
 function dayLabel(date: string, index: number): string {
   const names = ["Today", "Tomorrow", "Day after tomorrow"];
-  const pretty = new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+  const pretty = new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   return `${names[index] ?? ""} · ${pretty}`;
 }
 
