@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { cleanShare, averageCleanShare, intervalsForDay, averageMix, findBestWindow } from "../src/energy/energyCalculations.js";
-import type { GenerationInterval } from "../src/energy/types.js";
+import {
+  cleanShare,
+  averageCleanShare,
+  intervalsForDay,
+  averageMix,
+  findBestWindow,
+} from "../../src/energy/energyCalculations.js";
+import type { GenerationInterval } from "../../src/energy/types.js";
 
 function interval(from: string, clean: number): GenerationInterval {
   const to = new Date(new Date(from).getTime() + 30 * 60 * 1000).toISOString();
@@ -50,9 +56,9 @@ describe("averageCleanShare", () => {
 });
 
 describe("intervalsForDay", () => {
-  it("keeps only intervals that start on the given UTC day", () => {
+  it("keeps only intervals that start inside the day", () => {
     const data = series("2026-12-14T23:00Z", [10, 10, 10, 10]);
-    const day = intervalsForDay(data, "2026-12-15T00:00Z");
+    const day = intervalsForDay(data, Date.parse("2026-12-15T00:00Z"), Date.parse("2026-12-16T00:00Z"));
     expect(day.map((i) => i.from)).toEqual(["2026-12-15T00:00:00.000Z", "2026-12-15T00:30:00.000Z"]);
   });
 });
@@ -96,5 +102,20 @@ describe("findBestWindow", () => {
 
   it("returns null when there is not enough data", () => {
     expect(findBestWindow(series("2026-12-15T00:00Z", [50]), 1)).toBeNull();
+  });
+
+  it("skips windows that span a gap in the data", () => {
+    const beforeGap = series("2026-12-15T00:00Z", [10, 95]);
+    const afterGap = series("2026-12-15T03:00Z", [95, 30, 20]);
+    expect(findBestWindow([...beforeGap, ...afterGap], 1)).toEqual({
+      start: "2026-12-15T03:00:00.000Z",
+      end: "2026-12-15T04:00:00.000Z",
+      cleanEnergyPercent: 62.5,
+    });
+  });
+
+  it("returns null when no continuous window is long enough", () => {
+    const data = [...series("2026-12-15T00:00Z", [50]), ...series("2026-12-15T02:00Z", [50])];
+    expect(findBestWindow(data, 1)).toBeNull();
   });
 });
